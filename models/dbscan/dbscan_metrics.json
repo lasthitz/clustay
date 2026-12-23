@@ -1,0 +1,208 @@
+{
+  "algorithm": "dbscan",
+  "features": [
+    "lead_time",
+    "total_nights",
+    "total_guests",
+    "adr"
+  ],
+  "n_samples": 5000,
+  "n_clusters": 4,
+  "params": {
+    "algorithm": "auto",
+    "eps": 0.882,
+    "leaf_size": 30,
+    "metric": "euclidean",
+    "metric_params": null,
+    "min_samples": 20,
+    "n_jobs": null,
+    "p": null
+  },
+  "silhouette": 0.21783806180065093,
+  "davies_bouldin": 1.519808844349769,
+  "calinski_harabasz": 870.3775832538569,
+  "noise": 196,
+  "coverage_pct": 96.08,
+  "evaluation": "non_noise",
+  "cluster_sizes": {
+    "0": 3216,
+    "1": 868,
+    "2": 560,
+    "3": 160
+  },
+  "versions": {
+    "python": "3.12.14",
+    "sklearn": "1.7.2",
+    "numpy": "2.3.5",
+    "pandas": "3.0.1",
+    "scipy": "1.16.3",
+    "joblib": "1.6.0"
+  },
+  "experiments": [
+    {
+      "eps": 0.327,
+      "min_samples": 5,
+      "clusters": 54,
+      "noise": 969,
+      "coverage_pct": 80.62,
+      "smallest": 3,
+      "silhouette": -0.05507308515294741,
+      "davies_bouldin": 1.576777833872965,
+      "calinski_harabasz": 133.40122465346695
+    },
+    {
+      "eps": 0.412,
+      "min_samples": 5,
+      "clusters": 20,
+      "noise": 525,
+      "coverage_pct": 89.5,
+      "smallest": 4,
+      "silhouette": 0.12974575819144094,
+      "davies_bouldin": 0.786195660774629,
+      "calinski_harabasz": 181.108575956289
+    },
+    {
+      "eps": 0.5,
+      "min_samples": 5,
+      "clusters": 13,
+      "noise": 325,
+      "coverage_pct": 93.5,
+      "smallest": 5,
+      "silhouette": 0.14016797002296144,
+      "davies_bouldin": 0.8979546349954679,
+      "calinski_harabasz": 286.89337407605683
+    },
+    {
+      "eps": 0.693,
+      "min_samples": 5,
+      "clusters": 6,
+      "noise": 169,
+      "coverage_pct": 96.62,
+      "smallest": 5,
+      "silhouette": 0.21101501556535465,
+      "davies_bouldin": 1.244021324903063,
+      "calinski_harabasz": 634.3173516323952
+    },
+    {
+      "eps": 0.894,
+      "min_samples": 5,
+      "clusters": 5,
+      "noise": 65,
+      "coverage_pct": 98.7,
+      "smallest": 5,
+      "silhouette": 0.20592481637727592,
+      "davies_bouldin": 1.4096700793454007,
+      "calinski_harabasz": 680.2484905579753
+    },
+    {
+      "eps": 0.415,
+      "min_samples": 10,
+      "clusters": 7,
+      "noise": 887,
+      "coverage_pct": 82.26,
+      "smallest": 8,
+      "silhouette": 0.1747166759885831,
+      "davies_bouldin": 0.928791333586562,
+      "calinski_harabasz": 443.0001133167515
+    },
+    {
+      "eps": 0.553,
+      "min_samples": 10,
+      "clusters": 9,
+      "noise": 442,
+      "coverage_pct": 91.16,
+      "smallest": 6,
+      "silhouette": 0.16760807903173566,
+      "davies_bouldin": 1.042802505757933,
+      "calinski_harabasz": 393.9680910851493
+    },
+    {
+      "eps": 0.69,
+      "min_samples": 10,
+      "clusters": 5,
+      "noise": 267,
+      "coverage_pct": 94.66,
+      "smallest": 42,
+      "silhouette": 0.2245254703805551,
+      "davies_bouldin": 1.276020091977363,
+      "calinski_harabasz": 768.5644931816922
+    },
+    {
+      "eps": 0.878,
+      "min_samples": 10,
+      "clusters": 4,
+      "noise": 113,
+      "coverage_pct": 97.74,
+      "smallest": 191,
+      "silhouette": 0.21489182120846556,
+      "davies_bouldin": 1.5870048558799652,
+      "calinski_harabasz": 885.8417081593078
+    },
+    {
+      "eps": 1.17,
+      "min_samples": 10,
+      "clusters": 4,
+      "noise": 62,
+      "coverage_pct": 98.76,
+      "smallest": 209,
+      "silhouette": 0.2132882311004225,
+      "davies_bouldin": 1.647382502909178,
+      "calinski_harabasz": 889.5447767576212
+    },
+    {
+      "eps": 0.538,
+      "min_samples": 20,
+      "clusters": 4,
+      "noise": 836,
+      "coverage_pct": 83.28,
+      "smallest": 40,
+      "silhouette": 0.25562016456956294,
+      "davies_bouldin": 1.1096958130511148,
+      "calinski_harabasz": 797.7289847127222
+    },
+    {
+      "eps": 0.744,
+      "min_samples": 20,
+      "clusters": 5,
+      "noise": 398,
+      "coverage_pct": 92.04,
+      "smallest": 21,
+      "silhouette": 0.22675631423892273,
+      "davies_bouldin": 1.195205180044216,
+      "calinski_harabasz": 711.7468846448215
+    },
+    {
+      "eps": 0.882,
+      "min_samples": 20,
+      "clusters": 4,
+      "noise": 196,
+      "coverage_pct": 96.08,
+      "smallest": 160,
+      "silhouette": 0.21783806180065093,
+      "davies_bouldin": 1.519808844349769,
+      "calinski_harabasz": 870.3775832538569
+    },
+    {
+      "eps": 1.144,
+      "min_samples": 20,
+      "clusters": 4,
+      "noise": 86,
+      "coverage_pct": 98.28,
+      "smallest": 199,
+      "silhouette": 0.21442421803049247,
+      "davies_bouldin": 1.6147924970600687,
+      "calinski_harabasz": 886.3727429068134
+    },
+    {
+      "eps": 1.455,
+      "min_samples": 20,
+      "clusters": 1,
+      "noise": 43,
+      "coverage_pct": 99.14,
+      "smallest": 4957,
+      "silhouette": null,
+      "davies_bouldin": null,
+      "calinski_harabasz": null
+    }
+  ]
+}

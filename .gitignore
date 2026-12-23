@@ -1,0 +1,7 @@
+Jalankan.ps1
+.streamlit/secrets.toml
+.env*
+__pycache__/
+*.pyc
+.venv/
+*.zip
