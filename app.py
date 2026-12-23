@@ -63,9 +63,9 @@ def tag(i):
 
 def status(k):
     if k in db.errors:
-        st.error('Berkas perlu diperiksa. '+db.errors[k])
+        st.error('Model tidak dapat dimuat.')
     else:
-        st.caption('Menunggu hasil model')
+        st.caption('Model belum tersedia')
 
 def trends(a):
     left,right=st.columns([1.8,1])
@@ -97,14 +97,14 @@ def dashboard():
     <g fill="#87f8e9"><circle cx="114" cy="65" r="5"/><circle cx="176" cy="95" r="5"/><circle cx="277" cy="36" r="5"/></g></svg>
     <div class="copy"><div class="eyebrow">HOTEL BOOKING DEMAND &nbsp; / &nbsp; 2015 – 2017</div>
     <h1>Pola pemesanan hotel</h1><div class="sub">Jelajahi waktu pemesanan, durasi menginap, jumlah tamu, dan tarif kamar di dua jenis hotel.</div></div></div>""")
+    st.button('Uji reservasi',icon=':material/arrow_forward:',on_click=jump,args=(names[-1],),type='primary')
     a=cleaned()
     metrics([('Reservasi awal','119.390'),('Data bersih',fmt(len(a))),('Sampel model',fmt(len(db.X))),('Model aktif',f'{len(db.models)} / 3')])
     trends(a)
     st.subheader('Model segmentasi')
-    for col,k,author in zip(st.columns(3),NAMES,['Riris Margaretha Nainggolan','H. Eben Haezer Thonak','Muhammad Fadhil Athallah']):
+    for col,k in zip(st.columns(3),NAMES):
         with col.container(border=True):
             st.markdown('**'+NAMES[k]+'**')
-            st.caption(author)
             if k in db.models:
                 info=db.models[k][2]
                 st.badge(f"{info['n_clusters']} cluster · Aktif",color='green')
@@ -201,20 +201,17 @@ def hierarchy(model):
 def modelpage(k):
     if k not in db.models:
         status(k)
-        st.info({'kmeans':'Riris Margaretha Nainggolan · Pengelompokan berdasarkan centroid.',
-                 'agglomerative':'H. Eben Haezer Thonak · Pengelompokan hierarkis.',
-                 'dbscan':'Model belum tersedia.'}[k])
         return
     model,y,info,_,_=db.models[k]
     if k=='agglomerative':
-        st.write('Agglomerative menggabungkan kelompok secara bertahap. Eben memilih metode **Ward** dengan jarak Euclidean dan menghentikan penggabungan pada **3 cluster**.')
-    if k=='kmeans':
-        st.write('K-Means mengelompokkan reservasi berdasarkan pusat cluster terdekat. Model Riris menggunakan **3 cluster** dan mencakup seluruh **5.000 reservasi**.')
-    if k=='dbscan':
-        st.write(f"**DBSCAN** menghubungkan reservasi di wilayah padat. Titik inti memerlukan sedikitnya **{model.min_samples}** titik dalam radius **{model.eps}**, termasuk dirinya sendiri.")
+        st.caption('Ward · Jarak Euclidean')
+    elif k=='kmeans':
+        st.caption('K-Means++ · 10 inisialisasi')
+    elif k=='dbscan':
+        st.caption(f'EPS {model.eps} · Minimal {model.min_samples} titik')
     metrics([('Cluster',info['n_clusters']),('Silhouette',f"{info['silhouette']:.4f}"),('Davies–Bouldin',f"{info['davies_bouldin']:.4f}"),('Calinski–Harabasz',f"{info['calinski_harabasz']:.2f}")])
     if k=='dbscan':
-        st.caption(f'Skor pada {fmt(sum(y>=0))} anggota cluster · {sum(y<0)} noise ({(y<0).mean():.2%}) · Pemisahan relatif lemah.')
+        st.caption(f"{fmt(sum(y>=0))} reservasi terkelompok · {sum(y<0)} noise ({(y<0).mean():.2%})")
     tabs=st.tabs(['Visualisasi','Profil cluster','Eksperimen','Data berlabel'])
     with tabs[0]:
         l,r=st.columns([2,1])
@@ -223,7 +220,6 @@ def modelpage(k):
             three=d[0].toggle('PCA 3D')
             noise=d[1].toggle('Tampilkan noise',True) if k=='dbscan' else True
             scatter(k,three,noise)
-            st.caption('PCA hanya untuk visualisasi. Clustering memakai empat fitur.')
         with r.container(border=True):
             st.subheader('Anggota per label')
             counts=pd.Series(y).value_counts()
@@ -238,8 +234,6 @@ def modelpage(k):
             st.write('**Cluster 0** paling besar (2.767 reservasi), dengan durasi rata-rata 2,63 malam. **Cluster 1** memiliki tarif rata-rata tertinggi (179,96). **Cluster 2** dipesan paling jauh hari (190,47 hari) dan memiliki durasi terpanjang (5,89 malam).')
             with st.expander('Pusat cluster dalam satuan asli'):
                 st.dataframe(pd.DataFrame(info['centroids'],columns=F).round(2).rename(index=tag))
-        if k=='dbscan':
-            st.info('Selisih satu tamu setara dengan jarak minimal 1,433, lebih besar dari EPS 0,882. Karena itu setiap cluster hanya memuat satu jumlah tamu. Noise bisa mencakup reservasi yang sah.')
     with tabs[2]:
         t=pd.json_normalize(info['experiments'])
         if k=='agglomerative':
@@ -259,13 +253,11 @@ def modelpage(k):
             plot(px.line(t,x='k',y='silhouette_cv',color=t.max_iter.astype(str),
                          markers=True,labels={'k':'Jumlah cluster','silhouette_cv':'Silhouette validasi'},
                          color_discrete_sequence=colors).update_layout(legend_title_text='Batas iterasi'))
-            st.caption('Garis dapat berhimpit jika batas iterasi 200 dan 300 menghasilkan skor yang sama.')
             st.dataframe(pd.DataFrame(info['comparison']).round(4),hide_index=True)
         if k=='dbscan':
             st.write('Dari 15 konfigurasi, dipilih Silhouette tertinggi dengan minimal dua cluster, cakupan minimal 90% dan sedikitnya 50 anggota per cluster.')
             plot(px.line(t,x='eps',y='silhouette',color=t.min_samples.astype(str),markers=True,color_discrete_sequence=colors).update_layout(legend_title_text='min_samples'))
         st.dataframe(t,hide_index=True)
-        st.json(info['params'])
     with tabs[3]:
         labeled=db.sample.assign(cluster=y)
         sel=st.selectbox('Label',['Semua']+[tag(i) for i in sorted(set(y))])
@@ -309,8 +301,6 @@ def testing():
     if not db.models:
         st.warning('Belum ada model aktif.')
         return
-    st.caption('Model aktif · '+' · '.join(NAMES[k] for k in db.models))
-    st.write('Masukkan nilai asli. Clustay menerapkan scaler kelompok secara otomatis tanpa melatih ulang model.')
     a,b=st.tabs(['Input manual','Upload CSV'])
     example=pd.DataFrame([[30,3,2,100.0],[600,30,10,1000.0]],columns=F)
     with a:
@@ -326,23 +316,26 @@ def testing():
             try:
                 inp=pd.DataFrame([st.session_state.last],columns=F)
                 out,pts=db.predict(inp)
+                days,nights,guests,rate=st.session_state.last
+                st.caption(f'Hasil untuk jeda {days} hari · {nights} malam · {guests} tamu · ADR {rate:.2f}')
                 for c,k in zip(st.columns(len(db.models)),db.models):
                     with c.container(border=True):
                         lab=int(out[k].iloc[0])
-                        st.subheader(f'{NAMES[k]} · {tag(lab)}')
-                        if k=='dbscan':
-                            st.write(f"Jarak titik inti terdekat **{out.jarak_inti.iloc[0]:.5f}** · EPS **{db.models[k][0].eps}**")
+                        st.markdown(f"**{NAMES[k]}**")
+                        st.subheader(tag(lab))
                         if lab<0:
-                            st.caption('Di luar radius titik inti. Reservasi ini tetap bisa valid.')
+                            st.caption('Di luar kelompok yang terdeteksi')
                         else:
-                            st.caption('Rata-rata kelompok pada data pelatihan')
-                            st.dataframe(profile(db.models[k][1]).loc[[tag(lab)],F],hide_index=True)
+                            row=profile(db.models[k][1]).loc[tag(lab)]
+                            st.caption('Rata-rata cluster')
+                            for label,f in zip(['Jeda (hari)','Durasi (malam)','Tamu','Tarif per malam'],F):
+                                st.markdown(f"{label} **{row[f]:.2f}**")
                 k=st.selectbox('Posisi input pada proyeksi PCA',list(db.models),format_func=NAMES.get)
                 scatter(k,point=pts[0])
             except ValueError as e:
                 st.error(str(e))
     with b:
-        st.write('Maksimal 5.000 baris. Gunakan pemisah koma dan titik untuk desimal. Kolom selain empat fitur tidak diperlukan.')
+        st.write('Gunakan empat kolom sesuai templat, maksimal 5.000 baris. Pisahkan kolom dengan koma dan gunakan titik untuk desimal.')
         download(example,'contoh_reservasi.csv','Unduh templat CSV')
         up=st.file_uploader('CSV reservasi',type=['csv'])
         if up is not None:
@@ -352,17 +345,10 @@ def testing():
                     raise ValueError('Jumlah kolom tidak cocok dengan header.')
                 out,_=db.predict(df)
                 st.success(f'{fmt(len(out))} reservasi dianalisis. Label −1 berarti noise.')
-                st.dataframe(out,hide_index=True)
+                st.dataframe(out[F+list(db.models)].rename(columns=NAMES),hide_index=True)
                 download(out,'hasil_clustay.csv','Unduh hasil pengujian')
             except (ValueError,UnicodeError) as e:
                 st.error(f'CSV tidak valid. {e}')
-    with st.expander('Bagaimana hasil ditentukan?'):
-        if 'kmeans' in db.models:
-            st.write('K-Means memilih pusat cluster terdekat setelah standardisasi.')
-        if 'dbscan' in db.models:
-            st.write('DBSCAN memperkirakan kelompok dari titik inti terdekat. Jika jaraknya melebihi EPS, reservasi diberi label noise.')
-        if 'agglomerative' in db.models:
-            st.write('Agglomerative memperkirakan kelompok dari reservasi terdekat pada sampel.')
 
 def jump(label):
     st.session_state.page=label
@@ -376,8 +362,7 @@ with st.sidebar:
             st.button(names[i],icon=f':material/{icons[i]}:',type='primary' if st.session_state.get('page',names[0])==names[i] else 'tertiary',
                       width='stretch',on_click=jump,args=(names[i],))
     st.divider()
-    st.caption('Kelompok 1 · Ilmu Data Lanjut')
-    st.button('Uji reservasi',icon=':material/arrow_forward:',on_click=jump,args=(names[-1],),width='stretch')
+
 page=st.session_state.get('page',names[0])
 if page!=names[0]:
     st.html('<div class="eyebrow">CLUSTAY &nbsp; / &nbsp; ANALITIK HOTEL</div>')
