@@ -186,6 +186,8 @@ def modelpage(k):
                  'dbscan':'Model belum tersedia.'}[k])
         return
     model,y,info,_,_=db.models[k]
+    if k=='kmeans':
+        st.write('K-Means mengelompokkan reservasi berdasarkan pusat cluster terdekat. Model Riris menggunakan **3 cluster** dan mencakup seluruh **5.000 reservasi**.')
     if k=='dbscan':
         st.write(f"**DBSCAN** menghubungkan reservasi di wilayah padat. Titik inti memerlukan sedikitnya **{model.min_samples}** titik dalam radius **{model.eps}**, termasuk dirinya sendiri.")
     metrics([('Cluster',info['n_clusters']),('Silhouette',f"{info['silhouette']:.4f}"),('Davies–Bouldin',f"{info['davies_bouldin']:.4f}"),('Calinski–Harabasz',f"{info['calinski_harabasz']:.2f}")])
@@ -208,10 +210,23 @@ def modelpage(k):
     with tabs[1]:
         st.write('Rata-rata dalam satuan asli')
         st.dataframe(profile(y),width='stretch')
+        if k=='kmeans':
+            st.write('**Cluster 0** paling besar (2.767 reservasi), dengan durasi rata-rata 2,63 malam. **Cluster 1** memiliki tarif rata-rata tertinggi (179,96). **Cluster 2** dipesan paling jauh hari (190,47 hari) dan memiliki durasi terpanjang (5,89 malam).')
+            with st.expander('Pusat cluster dalam satuan asli'):
+                st.dataframe(pd.DataFrame(info['centroids'],columns=F).round(2).rename(index=tag))
         if k=='dbscan':
             st.info('Selisih satu tamu setara dengan jarak minimal 1,433, lebih besar dari EPS 0,882. Karena itu setiap cluster hanya memuat satu jumlah tamu. Noise bisa mencakup reservasi yang sah.')
     with tabs[2]:
         t=pd.json_normalize(info['experiments'])
+        if k=='kmeans':
+            st.subheader('Pemilihan jumlah cluster')
+            st.write('Grid Search menguji 14 kombinasi dalam 5 lipatan. Rata-rata Silhouette validasi tertinggi mencapai 0,3130 pada k = 3. Skor di bagian atas halaman dihitung pada seluruh sampel.')
+            t=t.sort_values(['max_iter','k'])
+            plot(px.line(t,x='k',y='silhouette_cv',color=t.max_iter.astype(str),
+                         markers=True,labels={'k':'Jumlah cluster','silhouette_cv':'Silhouette validasi'},
+                         color_discrete_sequence=colors).update_layout(legend_title_text='Batas iterasi'))
+            st.caption('Garis dapat berhimpit jika batas iterasi 200 dan 300 menghasilkan skor yang sama.')
+            st.dataframe(pd.DataFrame(info['comparison']).round(4),hide_index=True)
         if k=='dbscan':
             st.write('Dari 15 konfigurasi, dipilih Silhouette tertinggi dengan minimal dua cluster, cakupan minimal 90% dan sedikitnya 50 anggota per cluster.')
             plot(px.line(t,x='eps',y='silhouette',color=t.min_samples.astype(str),markers=True,color_discrete_sequence=colors).update_layout(legend_title_text='min_samples'))
@@ -307,7 +322,13 @@ def testing():
                 download(out,'hasil_clustay.csv','Unduh hasil pengujian')
             except (ValueError,UnicodeError) as e:
                 st.error(f'CSV tidak valid. {e}')
-    st.info('DBSCAN memakai estimasi label titik inti terdekat dalam EPS. Di luar radius, hasilnya noise. Agglomerative memakai tetangga terdekat dan K-Means memakai predict. Hanya model aktif yang diuji.')
+    with st.expander('Bagaimana hasil ditentukan?'):
+        if 'kmeans' in db.models:
+            st.write('K-Means memilih pusat cluster terdekat setelah standardisasi.')
+        if 'dbscan' in db.models:
+            st.write('DBSCAN memperkirakan kelompok dari titik inti terdekat. Jika jaraknya melebihi EPS, reservasi diberi label noise.')
+        if 'agglomerative' in db.models:
+            st.write('Agglomerative memperkirakan kelompok dari reservasi terdekat pada sampel.')
 
 def jump(label):
     st.session_state.page=label
