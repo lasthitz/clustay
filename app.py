@@ -178,6 +178,26 @@ def profile(y):
     a['Batal (%)']=100*g.is_canceled.mean()
     return a.rename(index=tag).round(2)
 
+def hierarchy(model):
+    from scipy.cluster.hierarchy import dendrogram
+    n = len(model.labels_)
+    sizes = np.ones(2*n-1)
+    for i,(left,right) in enumerate(model.children_):
+        sizes[n+i] = sizes[left]+sizes[right]
+    tree = np.column_stack([model.children_,model.distances_,sizes[n:]])
+    cut = np.mean(model.distances_[-model.n_clusters: -model.n_clusters+2])
+    data = dendrogram(tree,truncate_mode='lastp',p=12,no_plot=True,
+                      color_threshold=cut,leaf_label_func=lambda i:fmt(int(sizes[i])))
+    fig=go.Figure()
+    for x,y,c in zip(data['icoord'],data['dcoord'],data['color_list']):
+        fig.add_scatter(x=x,y=y,mode='lines',showlegend=False,
+                        line=dict(color={'C1':colors[0],'C2':colors[1],'C3':colors[2]}.get(c,'#8793ab')),
+                        hovertemplate='Jarak Ward %{y:.2f}<extra></extra>')
+    fig.add_hline(y=cut,line_dash='dot',annotation_text='3 cluster')
+    fig.update_xaxes(tickvals=list(range(5,120,10)),ticktext=data['ivl'],title='Jumlah reservasi per cabang')
+    fig.update_yaxes(title='Jarak Ward')
+    plot(fig,350)
+
 def modelpage(k):
     if k not in db.models:
         status(k)
@@ -186,6 +206,8 @@ def modelpage(k):
                  'dbscan':'Model belum tersedia.'}[k])
         return
     model,y,info,_,_=db.models[k]
+    if k=='agglomerative':
+        st.write('Agglomerative menggabungkan kelompok secara bertahap. Eben memilih metode **Ward** dengan jarak Euclidean dan menghentikan penggabungan pada **3 cluster**.')
     if k=='kmeans':
         st.write('K-Means mengelompokkan reservasi berdasarkan pusat cluster terdekat. Model Riris menggunakan **3 cluster** dan mencakup seluruh **5.000 reservasi**.')
     if k=='dbscan':
@@ -210,6 +232,8 @@ def modelpage(k):
     with tabs[1]:
         st.write('Rata-rata dalam satuan asli')
         st.dataframe(profile(y),width='stretch')
+        if k=='agglomerative':
+            st.write('**Cluster 0** memiliki durasi terpendek (2,49 malam). **Cluster 1** dipesan paling jauh hari (157,78 hari) dan memiliki durasi terpanjang (5,47 malam). **Cluster 2** memiliki rata-rata tamu terbanyak (3,22) dan tarif tertinggi (162,87).')
         if k=='kmeans':
             st.write('**Cluster 0** paling besar (2.767 reservasi), dengan durasi rata-rata 2,63 malam. **Cluster 1** memiliki tarif rata-rata tertinggi (179,96). **Cluster 2** dipesan paling jauh hari (190,47 hari) dan memiliki durasi terpanjang (5,89 malam).')
             with st.expander('Pusat cluster dalam satuan asli'):
@@ -218,6 +242,16 @@ def modelpage(k):
             st.info('Selisih satu tamu setara dengan jarak minimal 1,433, lebih besar dari EPS 0,882. Karena itu setiap cluster hanya memuat satu jumlah tamu. Noise bisa mencakup reservasi yang sah.')
     with tabs[2]:
         t=pd.json_normalize(info['experiments'])
+        if k=='agglomerative':
+            st.subheader('Dendrogram Ward')
+            hierarchy(model)
+            st.caption('Pohon diringkas menjadi 12 cabang. Garis putus-putus memotong tiga cabang utama. Semakin tinggi titik penggabungan, semakin besar perbedaan antarkelompok.')
+            st.subheader('Perbandingan 21 konfigurasi')
+            st.write('Average dengan dua cluster meraih Silhouette tertinggi (0,7219), tetapi memisahkan hanya 10 dari 5.000 reservasi. Ward dengan tiga cluster menghasilkan skor Calinski–Harabasz tertinggi dan kelompok berisi 2.561, 1.572, serta 867 reservasi.')
+            t=t.rename(columns={'params.n_clusters':'k','params.linkage':'Metode'}).sort_values(['Metode','k'])
+            plot(px.line(t,x='k',y='silhouette',color='Metode',markers=True,
+                         labels={'k':'Jumlah cluster','silhouette':'Silhouette'},color_discrete_sequence=colors))
+            t=t[['Metode','k','silhouette','davies_bouldin','calinski_harabasz']].round(4)
         if k=='kmeans':
             st.subheader('Pemilihan jumlah cluster')
             st.write('Grid Search menguji 14 kombinasi dalam 5 lipatan. Rata-rata Silhouette validasi tertinggi mencapai 0,3130 pada k = 3. Skor di bagian atas halaman dihitung pada seluruh sampel.')

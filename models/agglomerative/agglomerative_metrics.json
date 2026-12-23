@@ -1,0 +1,354 @@
+{
+  "algorithm": "agglomerative",
+  "features": [
+    "lead_time",
+    "total_nights",
+    "total_guests",
+    "adr"
+  ],
+  "n_samples": 5000,
+  "n_clusters": 3,
+  "params": {
+    "compute_distances": true,
+    "compute_full_tree": true,
+    "connectivity": null,
+    "distance_threshold": null,
+    "linkage": "ward",
+    "memory": null,
+    "metric": "euclidean",
+    "n_clusters": 3
+  },
+  "silhouette": 0.258743708204097,
+  "davies_bouldin": 1.4275222726803778,
+  "calinski_harabasz": 1513.0632410481376,
+  "cluster_sizes": {
+    "0": 2561,
+    "1": 1572,
+    "2": 867
+  },
+  "versions": {
+    "python": "3.12.16",
+    "sklearn": "1.7.2",
+    "numpy": "2.5.5",
+    "scipy": "1.18.1",
+    "pandas": "3.1.2",
+    "joblib": "1.6.0"
+  },
+  "experiments": [
+    {
+      "params": {
+        "compute_distances": false,
+        "compute_full_tree": "auto",
+        "connectivity": null,
+        "distance_threshold": null,
+        "linkage": "ward",
+        "memory": null,
+        "metric": "euclidean",
+        "n_clusters": 2
+      },
+      "silhouette": 0.22621262422398458,
+      "davies_bouldin": 1.6605607561713125,
+      "calinski_harabasz": 1396.039839576109
+    },
+    {
+      "params": {
+        "compute_distances": false,
+        "compute_full_tree": "auto",
+        "connectivity": null,
+        "distance_threshold": null,
+        "linkage": "ward",
+        "memory": null,
+        "metric": "euclidean",
+        "n_clusters": 3
+      },
+      "silhouette": 0.258743708204097,
+      "davies_bouldin": 1.4275222726803778,
+      "calinski_harabasz": 1513.0632410481376
+    },
+    {
+      "params": {
+        "compute_distances": false,
+        "compute_full_tree": "auto",
+        "connectivity": null,
+        "distance_threshold": null,
+        "linkage": "ward",
+        "memory": null,
+        "metric": "euclidean",
+        "n_clusters": 4
+      },
+      "silhouette": 0.22897657690370748,
+      "davies_bouldin": 1.3225954793202488,
+      "calinski_harabasz": 1327.6588514342175
+    },
+    {
+      "params": {
+        "compute_distances": false,
+        "compute_full_tree": "auto",
+        "connectivity": null,
+        "distance_threshold": null,
+        "linkage": "ward",
+        "memory": null,
+        "metric": "euclidean",
+        "n_clusters": 5
+      },
+      "silhouette": 0.24206886369471659,
+      "davies_bouldin": 1.200358438432858,
+      "calinski_harabasz": 1287.2795197510268
+    },
+    {
+      "params": {
+        "compute_distances": false,
+        "compute_full_tree": "auto",
+        "connectivity": null,
+        "distance_threshold": null,
+        "linkage": "ward",
+        "memory": null,
+        "metric": "euclidean",
+        "n_clusters": 6
+      },
+      "silhouette": 0.20180898496101193,
+      "davies_bouldin": 1.1785604443890219,
+      "calinski_harabasz": 1225.127509265101
+    },
+    {
+      "params": {
+        "compute_distances": false,
+        "compute_full_tree": "auto",
+        "connectivity": null,
+        "distance_threshold": null,
+        "linkage": "ward",
+        "memory": null,
+        "metric": "euclidean",
+        "n_clusters": 7
+      },
+      "silhouette": 0.20581244168036933,
+      "davies_bouldin": 1.1883246189070549,
+      "calinski_harabasz": 1211.2593676752558
+    },
+    {
+      "params": {
+        "compute_distances": false,
+        "compute_full_tree": "auto",
+        "connectivity": null,
+        "distance_threshold": null,
+        "linkage": "ward",
+        "memory": null,
+        "metric": "euclidean",
+        "n_clusters": 8
+      },
+      "silhouette": 0.22152608881426222,
+      "davies_bouldin": 1.1992195965475982,
+      "calinski_harabasz": 1187.6056514606153
+    },
+    {
+      "params": {
+        "compute_distances": false,
+        "compute_full_tree": "auto",
+        "connectivity": null,
+        "distance_threshold": null,
+        "linkage": "average",
+        "memory": null,
+        "metric": "euclidean",
+        "n_clusters": 2
+      },
+      "silhouette": 0.7219231347244347,
+      "davies_bouldin": 0.40370264295878794,
+      "calinski_harabasz": 202.9252471276408
+    },
+    {
+      "params": {
+        "compute_distances": false,
+        "compute_full_tree": "auto",
+        "connectivity": null,
+        "distance_threshold": null,
+        "linkage": "average",
+        "memory": null,
+        "metric": "euclidean",
+        "n_clusters": 3
+      },
+      "silhouette": 0.6887972709759789,
+      "davies_bouldin": 0.33938598908883777,
+      "calinski_harabasz": 110.62150789781039
+    },
+    {
+      "params": {
+        "compute_distances": false,
+        "compute_full_tree": "auto",
+        "connectivity": null,
+        "distance_threshold": null,
+        "linkage": "average",
+        "memory": null,
+        "metric": "euclidean",
+        "n_clusters": 4
+      },
+      "silhouette": 0.6044390122344663,
+      "davies_bouldin": 0.3478182910395678,
+      "calinski_harabasz": 84.92490567157482
+    },
+    {
+      "params": {
+        "compute_distances": false,
+        "compute_full_tree": "auto",
+        "connectivity": null,
+        "distance_threshold": null,
+        "linkage": "average",
+        "memory": null,
+        "metric": "euclidean",
+        "n_clusters": 5
+      },
+      "silhouette": 0.45874840919531207,
+      "davies_bouldin": 0.5995443391513168,
+      "calinski_harabasz": 100.52522921793322
+    },
+    {
+      "params": {
+        "compute_distances": false,
+        "compute_full_tree": "auto",
+        "connectivity": null,
+        "distance_threshold": null,
+        "linkage": "average",
+        "memory": null,
+        "metric": "euclidean",
+        "n_clusters": 6
+      },
+      "silhouette": 0.4208855788048662,
+      "davies_bouldin": 0.664241772188916,
+      "calinski_harabasz": 156.32512284028564
+    },
+    {
+      "params": {
+        "compute_distances": false,
+        "compute_full_tree": "auto",
+        "connectivity": null,
+        "distance_threshold": null,
+        "linkage": "average",
+        "memory": null,
+        "metric": "euclidean",
+        "n_clusters": 7
+      },
+      "silhouette": 0.42055274924860425,
+      "davies_bouldin": 0.6215585985306041,
+      "calinski_harabasz": 131.11878127513995
+    },
+    {
+      "params": {
+        "compute_distances": false,
+        "compute_full_tree": "auto",
+        "connectivity": null,
+        "distance_threshold": null,
+        "linkage": "average",
+        "memory": null,
+        "metric": "euclidean",
+        "n_clusters": 8
+      },
+      "silhouette": 0.33947866663431453,
+      "davies_bouldin": 0.6162424577830627,
+      "calinski_harabasz": 115.15172599626712
+    },
+    {
+      "params": {
+        "compute_distances": false,
+        "compute_full_tree": "auto",
+        "connectivity": null,
+        "distance_threshold": null,
+        "linkage": "complete",
+        "memory": null,
+        "metric": "euclidean",
+        "n_clusters": 2
+      },
+      "silhouette": 0.5805342999455811,
+      "davies_bouldin": 0.7485819510279089,
+      "calinski_harabasz": 329.54067544210625
+    },
+    {
+      "params": {
+        "compute_distances": false,
+        "compute_full_tree": "auto",
+        "connectivity": null,
+        "distance_threshold": null,
+        "linkage": "complete",
+        "memory": null,
+        "metric": "euclidean",
+        "n_clusters": 3
+      },
+      "silhouette": 0.30414363397828725,
+      "davies_bouldin": 1.234546608588247,
+      "calinski_harabasz": 614.9309687565296
+    },
+    {
+      "params": {
+        "compute_distances": false,
+        "compute_full_tree": "auto",
+        "connectivity": null,
+        "distance_threshold": null,
+        "linkage": "complete",
+        "memory": null,
+        "metric": "euclidean",
+        "n_clusters": 4
+      },
+      "silhouette": 0.3000291331839789,
+      "davies_bouldin": 1.1154785588153644,
+      "calinski_harabasz": 426.60664355174725
+    },
+    {
+      "params": {
+        "compute_distances": false,
+        "compute_full_tree": "auto",
+        "connectivity": null,
+        "distance_threshold": null,
+        "linkage": "complete",
+        "memory": null,
+        "metric": "euclidean",
+        "n_clusters": 5
+      },
+      "silhouette": 0.2848232256701156,
+      "davies_bouldin": 1.0819070343156663,
+      "calinski_harabasz": 526.0385248260726
+    },
+    {
+      "params": {
+        "compute_distances": false,
+        "compute_full_tree": "auto",
+        "connectivity": null,
+        "distance_threshold": null,
+        "linkage": "complete",
+        "memory": null,
+        "metric": "euclidean",
+        "n_clusters": 6
+      },
+      "silhouette": 0.2836409391474046,
+      "davies_bouldin": 0.9499946310250736,
+      "calinski_harabasz": 425.13538695857585
+    },
+    {
+      "params": {
+        "compute_distances": false,
+        "compute_full_tree": "auto",
+        "connectivity": null,
+        "distance_threshold": null,
+        "linkage": "complete",
+        "memory": null,
+        "metric": "euclidean",
+        "n_clusters": 7
+      },
+      "silhouette": 0.2617465251280799,
+      "davies_bouldin": 0.995197004946864,
+      "calinski_harabasz": 367.7937119779523
+    },
+    {
+      "params": {
+        "compute_distances": false,
+        "compute_full_tree": "auto",
+        "connectivity": null,
+        "distance_threshold": null,
+        "linkage": "complete",
+        "memory": null,
+        "metric": "euclidean",
+        "n_clusters": 8
+      },
+      "silhouette": 0.24272023580975616,
+      "davies_bouldin": 1.0683490748907936,
+      "calinski_harabasz": 352.98043242273485
+    }
+  ]
+}
