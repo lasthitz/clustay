@@ -211,7 +211,7 @@ def modelpage(k):
         st.caption(f'EPS {model.eps} · Minimal {model.min_samples} titik')
     metrics([('Cluster',info['n_clusters']),('Silhouette',f"{info['silhouette']:.4f}"),('Davies–Bouldin',f"{info['davies_bouldin']:.4f}"),('Calinski–Harabasz',f"{info['calinski_harabasz']:.2f}")])
     if k=='dbscan':
-        st.caption(f"{fmt(sum(y>=0))} reservasi terkelompok · {sum(y<0)} noise ({(y<0).mean():.2%})")
+        st.caption(f"DBCV {info['dbcv']:.4f} · {fmt(sum(y>=0))} reservasi terkelompok · {sum(y<0)} noise ({(y<0).mean():.2%})")
     tabs=st.tabs(['Visualisasi','Profil cluster','Eksperimen','Data berlabel'])
     with tabs[0]:
         l,r=st.columns([2,1])
@@ -255,8 +255,25 @@ def modelpage(k):
                          color_discrete_sequence=colors).update_layout(legend_title_text='Batas iterasi'))
             st.dataframe(pd.DataFrame(info['comparison']).round(4),hide_index=True)
         if k=='dbscan':
-            st.write('Dari 15 konfigurasi, dipilih Silhouette tertinggi dengan minimal dua cluster, cakupan minimal 90% dan sedikitnya 50 anggota per cluster.')
-            plot(px.line(t,x='eps',y='silhouette',color=t.min_samples.astype(str),markers=True,color_discrete_sequence=colors).update_layout(legend_title_text='min_samples'))
+            st.subheader('Pemilihan radius DBSCAN')
+            st.write('Grid Search menguji 21 kombinasi. Random Search menguji ulang 8 di antaranya. Pengujian lanjutan menambahkan 9 radius dengan min_samples 20.')
+            st.write('Dari 30 kombinasi unik, EPS **0,61** dan **20 titik** menghasilkan DBCV tertinggi dengan minimal dua cluster dan noise maksimal 15%.')
+            t=t.sort_values(['min_samples','eps'])
+            t['Lolos']=(t.noise_pct<=info['max_noise_pct']) & (t.clusters>=2)
+            fig=px.line(t,x='eps',y='dbcv',color=t.min_samples.astype(str),markers=True,
+                        labels={'eps':'EPS','dbcv':'DBCV'},hover_data=['noise_pct','clusters','Lolos'],
+                        color_discrete_sequence=colors)
+            fig.add_vline(x=model.eps,line_dash='dot',line_color='#abb5cc')
+            plot(fig.update_layout(legend_title_text='min_samples'))
+            st.subheader('Pengujian radius dengan 20 titik')
+            detail=t[(t.min_samples==20) & t.eps.between(.60,.70)]
+            fig=px.line(detail,x='eps',y='noise_pct',markers=True,labels={'eps':'EPS','noise_pct':'Noise (%)'},
+                        hover_data=['dbcv','clusters'],color_discrete_sequence=colors)
+            fig.add_hline(y=info['max_noise_pct'],line_dash='dash',annotation_text='Batas 15%')
+            fig.add_vline(x=model.eps,line_dash='dot')
+            plot(fig.update_xaxes(dtick=.01))
+            st.subheader('Hasil 30 kombinasi')
+            t=t.sort_values(['Lolos','dbcv'],ascending=False).round(4)
         st.dataframe(t,hide_index=True)
     with tabs[3]:
         labeled=db.sample.assign(cluster=y)
