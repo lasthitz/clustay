@@ -1,3 +1,4 @@
+import json
 import streamlit as st
 import pandas as pd
 import numpy as np
@@ -198,21 +199,141 @@ def hierarchy(model):
     fig.update_yaxes(title='Jarak Ward')
     plot(fig,350)
 
+FEATURE_LABELS = ['Jeda (hari)', 'Durasi (malam)', 'Jumlah tamu', 'Tarif per malam']
+EXTRA = json.loads((DATA/'experiments.json').read_text(encoding='utf8'))
+
+def parameters(k):
+    model = db.models[k][0]
+    if k == 'kmeans':
+        return f'K = {model.n_clusters} · K-Means++ · {model.n_init} inisialisasi · Maks. {model.max_iter} iterasi'
+    if k == 'agglomerative':
+        return f'K = {model.n_clusters} · Ward · Jarak Euclidean'
+    return f'EPS {model.eps} · Minimal {model.min_samples} titik'
+
+def evaluation_panel(k):
+    model,y,info,_,_=db.models[k]
+    st.caption(parameters(k))
+    metrics([('Cluster',info['n_clusters']),('Silhouette',f"{info['silhouette']:.4f}"),
+             ('Davies–Bouldin',f"{info['davies_bouldin']:.4f}"),('Calinski–Harabasz',f"{info['calinski_harabasz']:.2f}")])
+    if k=='dbscan':
+        core=len(model.core_sample_indices_)
+        st.caption(f"DBCV {info['dbcv']:.4f} · {fmt(sum(y>=0))} reservasi terkelompok · {sum(y<0)} noise ({(y<0).mean():.2%})")
+        st.caption(f"{fmt(core)} titik inti · {fmt(sum(y>=0)-core)} titik tepi · Silhouette, DBI dan CHI dihitung tanpa noise.")
+    elif k=='kmeans':
+        st.caption(f"Inertia (WCSS) {info['inertia']:.2f}")
+
+def centroids(info):
+    st.write('**Centroid dalam satuan asli**')
+    st.dataframe(pd.DataFrame(info['centroids'],columns=FEATURE_LABELS).round(2).rename(index=tag),width='stretch')
+
+@st.cache_data
+def k_distance(X):
+    from sklearn.neighbors import NearestNeighbors
+    from threadpoolctl import threadpool_limits
+    with threadpool_limits(limits=1):
+        nn=NearestNeighbors(n_neighbors=5).fit(X)
+        return np.sort(nn.kneighbors(X)[0][:,-1])
+
+def diagnostic(k):
+    model,_,info,_,_=db.models[k]
+    if k=='agglomerative':
+        st.subheader('Dendrogram Ward')
+        hierarchy(model)
+        st.caption('Pohon diringkas menjadi 12 cabang. Garis putus-putus memotong tiga cabang utama.')
+    elif k=='kmeans':
+        st.subheader('Elbow K-Means')
+        fig=go.Figure(go.Scatter(x=list(range(1,11)),y=EXTRA['elbow'],mode='lines+markers',
+                                  line_color=colors[1],hovertemplate='K = %{x} · WCSS %{y:.2f}<extra></extra>'))
+        fig.add_vline(x=model.n_clusters,line_dash='dot',line_color=colors[2],annotation_text='K terpilih')
+        fig.update_xaxes(title='Jumlah cluster',dtick=1)
+        fig.update_yaxes(title='Inertia / WCSS')
+        plot(fig)
+        st.caption('Penurunan inertia melambat setelah K = 3. Pemilihan akhir memakai Silhouette validasi.')
+    else:
+        st.subheader('K-Distance DBSCAN')
+        d=k_distance(db.X)
+        i=int(np.argmin(abs(d-.5)))
+        fig=go.Figure(go.Scatter(x=np.arange(1,len(d)+1),y=d,mode='lines',line_color=colors[1],
+                                  hovertemplate='Urutan %{x} · Jarak %{y:.3f}<extra></extra>'))
+        fig.add_hline(y=.5,line_dash='dash',line_color=colors[2],annotation_text='EPS awal 0,50',annotation_position='top left')
+        fig.add_annotation(x=i+1,y=d[i],text='Perkiraan siku',ax=-75,ay=-65,arrowcolor=colors[2])
+        fig.update_xaxes(title='Urutan reservasi')
+        fig.update_yaxes(title='Jarak tetangga ke-5')
+        plot(fig)
+        st.caption('Kurva awal menggunakan 5 titik, termasuk titik itu sendiri. Setelah optimasi, EPS terpilih 0,61 dengan minimal 20 titik.')
+
+def search_results(k,info):
+    t=pd.json_normalize(info['experiments'])
+    diagnostic(k)
+    st.subheader('Baseline dan hasil optimasi')
+    if k=='kmeans':
+        st.dataframe(pd.DataFrame(info['comparison']).round(4),hide_index=True)
+        st.caption('Model final memakai HPO Grid. Tabel di atas menggunakan seluruh sampel. Grafik dan peringkat di bawah memakai validasi 5 lipatan.')
+        t=t.sort_values(['max_iter','k'])
+        plot(px.line(t,x='k',y='silhouette_cv',color=t.max_iter.astype(str),markers=True,
+                     labels={'k':'Jumlah cluster','silhouette_cv':'Silhouette validasi'},
+                     color_discrete_sequence=colors).update_layout(legend_title_text='Batas iterasi'))
+        grid=t.sort_values('rank')
+        random=pd.DataFrame(EXTRA['kmeans_random'])
+    elif k=='agglomerative':
+        grid=t.rename(columns={'params.n_clusters':'k','params.linkage':'Metode'})[
+            ['Metode','k','silhouette','davies_bouldin','calinski_harabasz']].sort_values('silhouette',ascending=False)
+        random=pd.DataFrame(EXTRA['hac_random'],columns=['Metode','k']).merge(grid,validate='one_to_one')
+        rows=[grid.query("Metode=='ward' and k==2").iloc[0],grid.iloc[0],random.iloc[0],
+              grid.query("Metode=='ward' and k==3").iloc[0]]
+        st.dataframe(pd.DataFrame(rows,index=['Baseline','Grid Search','Random Search','Final']).round(4))
+        st.caption('Average dengan K = 2 memberi Silhouette tertinggi, tetapi hanya 10 reservasi masuk kelompok kecil. Ward dengan K = 3 memberi CHI tertinggi dan ukuran kelompok 2.561, 1.572, dan 867.')
+        chart=grid.sort_values(['Metode','k'])
+        plot(px.line(chart,x='k',y='silhouette',color='Metode',markers=True,
+                     labels={'k':'Jumlah cluster','silhouette':'Silhouette'},color_discrete_sequence=colors))
+    else:
+        grid=t.iloc[:21].copy()
+        random=pd.DataFrame(info['random_search'])
+        def eligible(frame):
+            return frame.clusters.ge(2) & frame.noise_pct.le(info['max_noise_pct']) & frame.dbcv.notna()
+        def winner(frame):
+            return frame[eligible(frame)].sort_values(['dbcv','silhouette'],ascending=False).iloc[0]
+        rows=[info['baseline'],grid.loc[grid.dbcv.idxmax()].to_dict(),winner(grid).to_dict(),
+              winner(random).to_dict(),winner(t).to_dict()]
+        summary=pd.DataFrame(rows,index=['Baseline','Tanpa batas','Grid ≤15%','Random ≤15%','Final'])
+        st.dataframe(summary[['eps','min_samples','clusters','noise_pct','dbcv','silhouette','davies_bouldin','calinski_harabasz']].round(4))
+        st.caption('Dari 30 kombinasi unik, EPS 0,61 dan 20 titik memberi DBCV tertinggi dengan minimal dua cluster dan noise maksimal 15%.')
+        st.subheader('Pengaruh radius')
+        metric=st.selectbox('Ukuran evaluasi',['DBCV','Silhouette','DBI','CHI','Noise (%)','Jumlah cluster'])
+        col={'DBCV':'dbcv','Silhouette':'silhouette','DBI':'davies_bouldin','CHI':'calinski_harabasz',
+             'Noise (%)':'noise_pct','Jumlah cluster':'clusters'}[metric]
+        chart=t.sort_values(['min_samples','eps'])
+        fig=px.line(chart,x='eps',y=col,color=chart.min_samples.astype(str),markers=True,
+                    labels={'eps':'EPS',col:metric},color_discrete_sequence=colors)
+        fig.add_vline(x=info['params']['eps'],line_dash='dot',line_color='#abb5cc')
+        if col=='noise_pct':
+            fig.add_hline(y=15,line_dash='dash',annotation_text='Batas 15%')
+        plot(fig.update_layout(legend_title_text='min_samples'))
+        st.write('**Uji lanjutan · 20 titik**')
+        detail=chart[(chart.min_samples==20) & chart.eps.between(.60,.70)]
+        fig=px.line(detail,x='eps',y='noise_pct',markers=True,labels={'eps':'EPS','noise_pct':'Noise (%)'},
+                    hover_data=['dbcv','clusters'],color_discrete_sequence=colors)
+        fig.add_hline(y=15,line_dash='dash',annotation_text='Batas 15%')
+        fig.add_vline(x=info['params']['eps'],line_dash='dot')
+        plot(fig.update_xaxes(dtick=.01))
+        for frame in [t,grid,random]:
+            frame['Lolos']=eligible(frame)
+        st.caption('9 radius baru melengkapi 21 kombinasi Grid Search. Random Search mengambil 8 dari 21 kombinasi awal.')
+    st.subheader('Rincian pencarian')
+    tables={f'Grid Search ({len(grid)})':grid, f'Random Search ({len(random)})':random}
+    if k=='dbscan':
+        tables={'Semua (30)':t.sort_values(['Lolos','dbcv'],ascending=False),**tables}
+    selected=st.radio('Hasil pencarian',list(tables),horizontal=True,label_visibility='collapsed')
+    st.dataframe(tables[selected].round(4),hide_index=True,width='stretch')
+
 def modelpage(k):
     if k not in db.models:
         status(k)
         return
     model,y,info,_,_=db.models[k]
-    if k=='agglomerative':
-        st.caption('Ward · Jarak Euclidean')
-    elif k=='kmeans':
-        st.caption('K-Means++ · 10 inisialisasi')
-    elif k=='dbscan':
-        st.caption(f'EPS {model.eps} · Minimal {model.min_samples} titik')
-    metrics([('Cluster',info['n_clusters']),('Silhouette',f"{info['silhouette']:.4f}"),('Davies–Bouldin',f"{info['davies_bouldin']:.4f}"),('Calinski–Harabasz',f"{info['calinski_harabasz']:.2f}")])
-    if k=='dbscan':
-        st.caption(f"DBCV {info['dbcv']:.4f} · {fmt(sum(y>=0))} reservasi terkelompok · {sum(y<0)} noise ({(y<0).mean():.2%})")
-    tabs=st.tabs(['Visualisasi','Profil cluster','Eksperimen','Data berlabel'])
+    evaluation_panel(k)
+    tabs=st.tabs(['Visualisasi','Profil cluster','Eksperimen','Data berlabel'],
+                 default=st.session_state.get('target_tab','Visualisasi'))
     with tabs[0]:
         l,r=st.columns([2,1])
         with l.container(border=True):
@@ -233,48 +354,12 @@ def modelpage(k):
         if k=='kmeans':
             st.write('**Cluster 0** paling besar (2.767 reservasi), dengan durasi rata-rata 2,63 malam. **Cluster 1** memiliki tarif rata-rata tertinggi (179,96). **Cluster 2** dipesan paling jauh hari (190,47 hari) dan memiliki durasi terpanjang (5,89 malam).')
             with st.expander('Pusat cluster dalam satuan asli'):
-                st.dataframe(pd.DataFrame(info['centroids'],columns=F).round(2).rename(index=tag))
-    with tabs[2]:
-        t=pd.json_normalize(info['experiments'])
-        if k=='agglomerative':
-            st.subheader('Dendrogram Ward')
-            hierarchy(model)
-            st.caption('Pohon diringkas menjadi 12 cabang. Garis putus-putus memotong tiga cabang utama. Semakin tinggi titik penggabungan, semakin besar perbedaan antarkelompok.')
-            st.subheader('Perbandingan 21 konfigurasi')
-            st.write('Average dengan dua cluster meraih Silhouette tertinggi (0,7219), tetapi memisahkan hanya 10 dari 5.000 reservasi. Ward dengan tiga cluster menghasilkan skor Calinski–Harabasz tertinggi dan kelompok berisi 2.561, 1.572, serta 867 reservasi.')
-            t=t.rename(columns={'params.n_clusters':'k','params.linkage':'Metode'}).sort_values(['Metode','k'])
-            plot(px.line(t,x='k',y='silhouette',color='Metode',markers=True,
-                         labels={'k':'Jumlah cluster','silhouette':'Silhouette'},color_discrete_sequence=colors))
-            t=t[['Metode','k','silhouette','davies_bouldin','calinski_harabasz']].round(4)
-        if k=='kmeans':
-            st.subheader('Pemilihan jumlah cluster')
-            st.write('Grid Search menguji 14 kombinasi dalam 5 lipatan. Rata-rata Silhouette validasi tertinggi mencapai 0,3130 pada k = 3. Skor di bagian atas halaman dihitung pada seluruh sampel.')
-            t=t.sort_values(['max_iter','k'])
-            plot(px.line(t,x='k',y='silhouette_cv',color=t.max_iter.astype(str),
-                         markers=True,labels={'k':'Jumlah cluster','silhouette_cv':'Silhouette validasi'},
-                         color_discrete_sequence=colors).update_layout(legend_title_text='Batas iterasi'))
-            st.dataframe(pd.DataFrame(info['comparison']).round(4),hide_index=True)
+                centroids(info)
         if k=='dbscan':
-            st.subheader('Pemilihan radius DBSCAN')
-            st.write('Grid Search menguji 21 kombinasi. Random Search menguji ulang 8 di antaranya. Pengujian lanjutan menambahkan 9 radius dengan min_samples 20.')
-            st.write('Dari 30 kombinasi unik, EPS **0,61** dan **20 titik** menghasilkan DBCV tertinggi dengan minimal dua cluster dan noise maksimal 15%.')
-            t=t.sort_values(['min_samples','eps'])
-            t['Lolos']=(t.noise_pct<=info['max_noise_pct']) & (t.clusters>=2)
-            fig=px.line(t,x='eps',y='dbcv',color=t.min_samples.astype(str),markers=True,
-                        labels={'eps':'EPS','dbcv':'DBCV'},hover_data=['noise_pct','clusters','Lolos'],
-                        color_discrete_sequence=colors)
-            fig.add_vline(x=model.eps,line_dash='dot',line_color='#abb5cc')
-            plot(fig.update_layout(legend_title_text='min_samples'))
-            st.subheader('Pengujian radius dengan 20 titik')
-            detail=t[(t.min_samples==20) & t.eps.between(.60,.70)]
-            fig=px.line(detail,x='eps',y='noise_pct',markers=True,labels={'eps':'EPS','noise_pct':'Noise (%)'},
-                        hover_data=['dbcv','clusters'],color_discrete_sequence=colors)
-            fig.add_hline(y=info['max_noise_pct'],line_dash='dash',annotation_text='Batas 15%')
-            fig.add_vline(x=model.eps,line_dash='dot')
-            plot(fig.update_xaxes(dtick=.01))
-            st.subheader('Hasil 30 kombinasi')
-            t=t.sort_values(['Lolos','dbcv'],ascending=False).round(4)
-        st.dataframe(t,hide_index=True)
+            st.write('**Komposisi berdasarkan jumlah tamu**')
+            st.dataframe(pd.crosstab(pd.Series(y).map(tag),db.sample.total_guests))
+    with tabs[2]:
+        search_results(k,info)
     with tabs[3]:
         labeled=db.sample.assign(cluster=y)
         sel=st.selectbox('Label',['Semua']+[tag(i) for i in sorted(set(y))])
@@ -314,13 +399,53 @@ def comparison():
                 st.write(NAMES[k])
                 scatter(k)
 
+def reservation_result(out,pts,index):
+    features=out[F].iloc[[index]].astype(float)
+    scaled=db.scaler.transform(features)[0]
+    st.subheader('Hasil reservasi')
+    st.dataframe(pd.DataFrame([features.iloc[0].values,scaled],columns=FEATURE_LABELS,
+                              index=['Input asli','Standardisasi (z)']).round(4),width='stretch')
+    keys=list(db.models)
+    labels=[f'{NAMES[k]} · {tag(int(out[k].iloc[index]))}' for k in keys]
+    for tab,k in zip(st.tabs(labels),keys):
+        with tab:
+            model,y,info,_,_=db.models[k]
+            lab=int(out[k].iloc[index])
+            with st.container(border=True):
+                st.subheader(tag(lab))
+                st.caption(parameters(k))
+                if k=='dbscan':
+                    dist=out.jarak_inti.iloc[index]
+                    st.write(f'Jarak ke titik inti terdekat **{dist:.5f}** · EPS **{model.eps}**')
+                    if lab<0:
+                        st.write('Di luar radius titik inti. Reservasi ini tidak mendapat cluster.')
+                    else:
+                        st.caption('Estimasi mengikuti label titik inti terdekat dalam radius EPS.')
+                elif k=='agglomerative':
+                    st.caption('Estimasi mengikuti label reservasi terdekat pada sampel pelatihan.')
+                else:
+                    st.caption('Model memilih centroid terdekat pada skala standar.')
+                if lab>=0:
+                    mask=y==lab
+                    st.write(f'**{fmt(mask.sum())} reservasi** dalam cluster ini pada sampel pelatihan')
+                    values=[features.iloc[0].values,db.sample.loc[mask,F].mean().values]
+                    st.dataframe(pd.DataFrame(values,columns=FEATURE_LABELS,
+                                              index=['Input','Rata-rata cluster']).round(2),width='stretch')
+            st.write('**Posisi reservasi pada proyeksi PCA**')
+            scatter(k,point=pts[index])
+            with st.expander('Evaluasi model · 5.000 reservasi pelatihan'):
+                evaluation_panel(k)
+                if k=='kmeans':
+                    centroids(info)
+                diagnostic(k)
+                st.button('Lihat eksperimen '+NAMES[k],key='go_'+k,on_click=jump,args=(NAMES[k],'Eksperimen'))
+
 def testing():
     if not db.models:
         st.warning('Belum ada model aktif.')
         return
-    a,b=st.tabs(['Input manual','Upload CSV'])
-    example=pd.DataFrame([[30,3,2,100.0],[600,30,10,1000.0]],columns=F)
-    with a:
+    mode=st.radio('Sumber reservasi',['Input manual','Upload CSV'],horizontal=True,label_visibility='collapsed')
+    if mode!='Upload CSV':
         with st.form('manual',border=True):
             l,r=st.columns(2)
             vals=[l.number_input('Jeda pemesanan (hari)',0,value=30),
@@ -331,27 +456,12 @@ def testing():
                 st.session_state.last=vals
         if 'last' in st.session_state:
             try:
-                inp=pd.DataFrame([st.session_state.last],columns=F)
-                out,pts=db.predict(inp)
-                days,nights,guests,rate=st.session_state.last
-                st.caption(f'Hasil untuk jeda {days} hari · {nights} malam · {guests} tamu · ADR {rate:.2f}')
-                for c,k in zip(st.columns(len(db.models)),db.models):
-                    with c.container(border=True):
-                        lab=int(out[k].iloc[0])
-                        st.markdown(f"**{NAMES[k]}**")
-                        st.subheader(tag(lab))
-                        if lab<0:
-                            st.caption('Di luar kelompok yang terdeteksi')
-                        else:
-                            row=profile(db.models[k][1]).loc[tag(lab)]
-                            st.caption('Rata-rata cluster')
-                            for label,f in zip(['Jeda (hari)','Durasi (malam)','Tamu','Tarif per malam'],F):
-                                st.markdown(f"{label} **{row[f]:.2f}**")
-                k=st.selectbox('Posisi input pada proyeksi PCA',list(db.models),format_func=NAMES.get)
-                scatter(k,point=pts[0])
+                out,pts=db.predict(pd.DataFrame([st.session_state.last],columns=F))
+                reservation_result(out,pts,0)
             except ValueError as e:
                 st.error(str(e))
-    with b:
+    else:
+        example=pd.DataFrame([[30,3,2,100.0],[600,30,10,1000.0]],columns=F)
         st.write('Gunakan empat kolom sesuai templat, maksimal 5.000 baris. Pisahkan kolom dengan koma dan gunakan titik untuk desimal.')
         download(example,'contoh_reservasi.csv','Unduh templat CSV')
         up=st.file_uploader('CSV reservasi',type=['csv'])
@@ -360,14 +470,17 @@ def testing():
                 df=pd.read_csv(up,dtype=str,encoding='utf-8-sig',index_col=None,nrows=5001)
                 if not isinstance(df.index,pd.RangeIndex):
                     raise ValueError('Jumlah kolom tidak cocok dengan header.')
-                out,_=db.predict(df)
+                out,pts=db.predict(df)
                 st.success(f'{fmt(len(out))} reservasi dianalisis. Label −1 berarti noise.')
                 st.dataframe(out[F+list(db.models)].rename(columns=NAMES),hide_index=True)
                 download(out,'hasil_clustay.csv','Unduh hasil pengujian')
+                index=st.number_input('Lihat detail baris ke',1,len(out),1,step=1)-1
+                reservation_result(out,pts,index)
             except (ValueError,UnicodeError) as e:
                 st.error(f'CSV tidak valid. {e}')
 
-def jump(label):
+def jump(label,tab=None):
+    st.session_state.target_tab=tab or 'Visualisasi'
     st.session_state.page=label
 
 db=load(tuple((str(p),p.stat().st_mtime_ns) for p in sorted((ROOT/'models').glob('*/*')) if p.is_file()))
